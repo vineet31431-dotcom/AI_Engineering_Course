@@ -1,8 +1,28 @@
-#Hides sensitive files from being tracked by git.
+# Environment variables and secrets
 .env
 *.env
+!.env.example
 
-# Ignore Python virtual environments
+# Virtual environments
 .venv/
 venv/
 env/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+coverage.json
+htmlcov/
+
+# Linting
+.ruff_cache/
+
+# Generated reports
+pyright-report.txt
+
+# Generated archives
+*.zip

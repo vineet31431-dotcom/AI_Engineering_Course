@@ -1,0 +1,11 @@
+hr = JobRequirements(
+    job_role="Python_developer",
+    required_skills=["python", "FastAPI", "SQL", "Git"],
+    minimum_professional_experience_years=1.0,
+    minimum_internship_experience_years=0,
+    # allow_internship_substitution=False
+)
+
+
+ # Find skills match percentage
+           
