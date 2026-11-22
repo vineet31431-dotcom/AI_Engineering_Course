@@ -2,8 +2,16 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NoReturn, Protocol
+from unittest.mock import MagicMock
 
+import httpx
 import pytest
+from groq import (
+    APIConnectionError,
+    APITimeoutError,
+    PermissionDeniedError,
+    RateLimitError,
+)
 from groq.types.chat.chat_completion_message_param import ChatCompletionMessageParam
 from groq.types.chat.completion_create_params import ResponseFormat
 from pydantic import ValidationError
@@ -184,7 +192,7 @@ def test_missing_api_key_raises_value_error(
 
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
-    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+    with pytest.raises(ai_extractor.ConfigurationError, match="GROQ_API_KEY"):
         ai_extractor.get_groq_client()
 
 
@@ -409,3 +417,86 @@ def test_empty_resume_text_is_rejected_before_api_call(
 
     with pytest.raises(ValueError, match="Resume text cannot be empty"):
         ai_extractor.extract_candidate("   ")
+
+
+def test_get_groq_client_missing_api_key(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    with pytest.raises(ai_extractor.ConfigurationError, match="GROQ_API_KEY"):
+        ai_extractor.get_groq_client()
+
+
+def test_api_timeout_exception_propagates(monkeypatch: pytest.MonkeyPatch):
+    mock_client = MagicMock()
+
+    def mock_create(*args: object, **kwargs: object) -> None:
+        raise APITimeoutError(request=MagicMock())
+
+    mock_client.chat.completions.create.side_effect = mock_create
+
+    monkeypatch.setattr(
+        "ai_extractor.get_groq_client",
+        lambda: mock_client,
+    )
+
+    with pytest.raises(APITimeoutError):
+        ai_extractor.extract_candidate("Python developer with 2 years of experience")
+
+
+def test_api_connection_error_propagates(monkeypatch: pytest.MonkeyPatch):
+    mock_client = MagicMock()
+    mock_client.chat.completions.create.side_effect = APIConnectionError(
+        request=MagicMock()
+    )
+
+    monkeypatch.setattr(
+        "ai_extractor.get_groq_client",
+        lambda: mock_client,
+    )
+
+    with pytest.raises(APIConnectionError):
+        ai_extractor.extract_candidate("Python developer with 2 years of experience")
+
+
+def test_rate_limit_error_propagates(monkeypatch: pytest.MonkeyPatch):
+    mock_client = MagicMock()
+    response = httpx.Response(
+        429,
+        request=httpx.Request("POST", "https://api.groq.com"),
+    )
+
+    mock_client.chat.completions.create.side_effect = RateLimitError(
+        message="Rate Limit exceeded",
+        response=response,
+        body=None,
+    )
+
+    monkeypatch.setattr(
+        "ai_extractor.get_groq_client",
+        lambda: mock_client,
+    )
+
+    with pytest.raises(RateLimitError):
+        ai_extractor.extract_candidate("Python developer with 2 years of experience")
+
+
+def test_permission_error_propagates(monkeypatch: pytest.MonkeyPatch):
+    mock_client = MagicMock()
+    response = httpx.Response(
+        403,
+        request=httpx.Request("POST", "https://api.groq.com"),
+    )
+
+    mock_client.chat.completions.create.side_effect = PermissionDeniedError(
+        message="Permission denied",
+        response=response,
+        body=None,
+    )
+
+    monkeypatch.setattr(
+        "ai_extractor.get_groq_client",
+        lambda: mock_client,
+    )
+
+    with pytest.raises(PermissionDeniedError):
+        ai_extractor.extract_candidate("Python developer with 2 years of experience")

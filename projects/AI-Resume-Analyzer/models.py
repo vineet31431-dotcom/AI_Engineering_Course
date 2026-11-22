@@ -47,3 +47,10 @@ class MatchResult(AppBaseModel):
 class ExperienceMatchResult(AppBaseModel):
     professional_experience_met: bool | None = None
     internship_experience_met: bool | None = None
+
+
+class AnalysisResult(AppBaseModel):
+    candidate: Candidate
+    skill_match: MatchResult
+    experience_match: ExperienceMatchResult
+    is_eligible: bool

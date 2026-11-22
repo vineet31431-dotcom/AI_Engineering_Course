@@ -7,6 +7,12 @@ from groq.types.chat.completion_create_params import ResponseFormat
 
 from models import Candidate
 
+
+class ConfigurationError(Exception):
+    # Raised when required application configuration is mssing
+    pass
+
+
 load_dotenv()
 model = "openai/gpt-oss-120b"
 
@@ -64,8 +70,8 @@ def get_groq_client() -> Groq:
     # Initialize Groq client
     my_api_key = os.getenv("GROQ_API_KEY")
 
-    if not my_api_key:
-        raise ValueError("GROQ_API_KEY key not found.check .env file.")
+    if not my_api_key or not my_api_key.strip():
+        raise ConfigurationError("GROQ_API_KEY is not configured.")
 
     return Groq(api_key=my_api_key)
 
